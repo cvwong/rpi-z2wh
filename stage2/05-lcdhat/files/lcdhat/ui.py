@@ -322,19 +322,25 @@ class Renderer:
         # Input field.
         draw.rounded_rectangle((3, 15, WIDTH - 4, 30), radius=3, outline=ACCENT)
         value = state.masked_value()
-        cursor = "|"
+        cursor = state.cursor if state.cursor is not None else len(value)
+        cursor = max(0, min(cursor, len(value)))
         max_width = WIDTH - 16
-        prefix = ""
-        shown = value
-        if draw.textlength(shown + cursor, font=self.menu_font) > max_width:
-            prefix = "…"
-            while shown and draw.textlength(prefix + shown + cursor,
-                                           font=self.menu_font) > max_width:
-                shown = shown[1:]
-            if draw.textlength(prefix + shown + cursor, font=self.menu_font) > max_width:
-                prefix = ""
-        shown = prefix + shown
-        draw.text((6, 22), shown + cursor, font=self.menu_font, fill=TEXT, anchor="lm")
+        display = value[:cursor] + "|" + value[cursor:]
+        display_cursor = cursor
+        trimmed_left = trimmed_right = False
+        while len(display) > 1 and draw.textlength(display, font=self.menu_font) > max_width:
+            if display_cursor > len(display) // 2:
+                display = display[1:]
+                display_cursor -= 1
+                trimmed_left = True
+            else:
+                display = display[:-1]
+                trimmed_right = True
+        if trimmed_left and draw.textlength("…" + display, font=self.menu_font) <= max_width:
+            display = "…" + display
+        if trimmed_right and draw.textlength(display + "…", font=self.menu_font) <= max_width:
+            display += "…"
+        draw.text((6, 22), display, font=self.menu_font, fill=TEXT, anchor="lm")
 
         # Key grid.
         cells = state.cells()
@@ -365,16 +371,16 @@ class Renderer:
         # Function row.
         labels = state.function_labels()
         for i, label in enumerate(labels):
-            x0 = 2 + i * 25
+            x0 = 1 + i * 18
             y0 = 110
             is_sel = state.focus == "func" and state.func == i
             draw.rounded_rectangle(
-                (x0, y0, x0 + 24, y0 + 14),
+                (x0, y0, x0 + 17, y0 + 14),
                 radius=3,
                 fill=ACCENT if is_sel else CELL,
             )
             draw.text(
-                (x0 + 12, y0 + 7),
+                (x0 + 8.5, y0 + 7),
                 label,
                 font=self.key_func_font,
                 fill=BG if is_sel else TEXT,

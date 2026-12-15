@@ -42,6 +42,9 @@ class StageTests(unittest.TestCase):
             "python3-smbus2",
             "lldpd",
             "netcat-openbsd",
+            "traceroute",
+            "avahi-daemon",
+            "libnss-mdns",
         ):
             self.assertIn(name, packages)
 
@@ -49,6 +52,7 @@ class StageTests(unittest.TestCase):
         script = self.read(STAGE / "02-run.sh")
         self.assertIn("systemctl enable lcdhat-menu.service", script)
         self.assertIn("systemctl mask getty@tty1.service", script)
+        self.assertIn("lcdhat/VERSION", script)
 
     def test_service_unit(self):
         unit = self.read(STAGE / "files" / "lcdhat-menu.service")

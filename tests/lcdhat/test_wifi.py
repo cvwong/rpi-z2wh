@@ -115,6 +115,68 @@ class WifiTests(unittest.TestCase):
         add = [c for c in calls if c[:3] == ["connection", "add", "type"]][0]
         self.assertIn("wifi.hidden", add)
 
+    def test_connection_name(self):
+        manager = wifi.WifiManager()
+        manager.interface = lambda: "wlan0"
+        with mock.patch.object(wifi, "run", return_value=cp("Home:wlan0\n")):
+            self.assertEqual(manager.connection_name(), "Home")
+
+    def test_ipv4_mode(self):
+        manager = wifi.WifiManager()
+        with mock.patch.object(wifi, "run", return_value=cp("auto\n")):
+            self.assertEqual(manager.ipv4_mode("Home"), "auto")
+
+    def test_set_ipv4_manual(self):
+        manager = wifi.WifiManager()
+        calls = []
+
+        def fake(args, timeout=20.0):
+            calls.append(args)
+            return cp()
+
+        with mock.patch.object(wifi, "run", side_effect=fake):
+            ok, _ = manager.set_ipv4(
+                "Home", "manual", "192.168.1.50/24", "192.168.1.1", "1.1.1.1"
+            )
+        self.assertTrue(ok)
+        modify = calls[0]
+        self.assertIn("manual", modify)
+        self.assertIn("192.168.1.50/24", modify)
+        self.assertIn("192.168.1.1", modify)
+        self.assertIn("1.1.1.1", modify)
+        self.assertEqual(calls[1][:5], ["-w", "45", "connection", "up", "id"])
+
+    def test_set_ipv4_rejects_empty_static(self):
+        manager = wifi.WifiManager()
+        self.assertFalse(manager.set_ipv4("Home", "manual")[0])
+
+    def test_connection_details(self):
+        manager = wifi.WifiManager()
+        manager.interface = lambda: "wlan0"
+
+        def fake(args, timeout=20.0):
+            if any("GENERAL.CONNECTION" in arg for arg in args):
+                return cp(
+                    "GENERAL.CONNECTION:Home\n"
+                    "GENERAL.STATE:100 (connected)\n"
+                    "GENERAL.HWADDR:AA:BB:CC:DD:EE:FF\n"
+                    "IP4.ADDRESS[1]:192.168.1.50/24\n"
+                    "IP4.GATEWAY:192.168.1.1\n"
+                    "IP4.DNS[1]:1.1.1.1\n"
+                )
+            if args[:2] == ["-g", "ipv4.method"]:
+                return cp("auto\n")
+            if "wifi" in args and "list" in args:
+                return cp("*:Home:80:WPA2:2412:6\n")
+            return cp("")
+
+        with mock.patch.object(wifi, "run", side_effect=fake):
+            ok, text = manager.connection_details()
+        self.assertTrue(ok)
+        self.assertIn("IPv4: 192.168.1.50/24", text)
+        self.assertIn("Signal: 80%", text)
+        self.assertIn("Band/channel: 2.4GHz / 6", text)
+
 
 if __name__ == "__main__":
     unittest.main()

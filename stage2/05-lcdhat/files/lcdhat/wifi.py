@@ -192,6 +192,157 @@ class WifiManager:
             return False, str(exc)
         return proc.returncode == 0, (proc.stdout + proc.stderr).strip()
 
+    def connection_name(self, iface: Optional[str] = None) -> Optional[str]:
+        iface = iface or self.interface()
+        if not iface:
+            return None
+        try:
+            proc = run(
+                ["-t", "-f", "NAME,DEVICE", "connection", "show", "--active"],
+                timeout=10,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if proc.returncode != 0:
+            return None
+        for line in proc.stdout.splitlines():
+            fields = parse_terse(line)
+            if len(fields) >= 2 and fields[1] == iface and fields[0]:
+                return fields[0]
+        return None
+
+    def ipv4_mode(self, name: Optional[str], iface: Optional[str] = None) -> str:
+        if not name:
+            name = self.connection_name(iface)
+        if not name:
+            return "unknown"
+        try:
+            proc = run(
+                ["-g", "ipv4.method", "connection", "show", "id", name],
+                timeout=10,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return "unknown"
+        if proc.returncode != 0:
+            return "unknown"
+        return proc.stdout.strip() or "unknown"
+
+    def set_ipv4(
+        self,
+        name: str,
+        mode: str,
+        address: str = "",
+        gateway: str = "",
+        dns: str = "",
+    ) -> tuple[bool, str]:
+        if mode not in ("auto", "manual"):
+            return False, "invalid IPv4 mode"
+        if not name:
+            return False, "no active Wi-Fi connection"
+        if mode == "manual" and not address:
+            return False, "a static address is required"
+        args = ["connection", "modify", "id", name, "ipv4.method", mode]
+        args += ["ipv4.addresses", address if mode == "manual" else ""]
+        args += ["ipv4.gateway", gateway if mode == "manual" else ""]
+        args += ["ipv4.dns", dns if mode == "manual" else ""]
+        try:
+            changed = run(args, timeout=15)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return False, str(exc)
+        if changed.returncode != 0:
+            return False, (changed.stdout + changed.stderr).strip() or "could not change IPv4"
+        try:
+            up = run(["-w", "45", "connection", "up", "id", name], timeout=55)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return False, str(exc)
+        if up.returncode != 0:
+            return False, (up.stdout + up.stderr).strip() or "could not reactivate connection"
+        return True, "IPv4 set to " + ("DHCP" if mode == "auto" else address)
+
+    def connection_details(self, iface: Optional[str] = None) -> tuple[bool, str]:
+        iface = iface or self.interface()
+        if not iface:
+            return False, "No Wi-Fi device found."
+        try:
+            proc = run(
+                [
+                    "-t",
+                    "-f",
+                    "GENERAL.CONNECTION,GENERAL.STATE,GENERAL.HWADDR,"
+                    "IP4.ADDRESS,IP4.GATEWAY,IP4.DNS",
+                    "device",
+                    "show",
+                    iface,
+                ],
+                timeout=10,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return False, str(exc)
+        if proc.returncode != 0:
+            return False, (proc.stdout + proc.stderr).strip() or "No information"
+        values: dict[str, list[str]] = {}
+        for line in proc.stdout.splitlines():
+            key, sep, value = line.partition(":")
+            if not sep:
+                continue
+            values.setdefault(key.split("[", 1)[0], []).append(value)
+        name = (values.get("GENERAL.CONNECTION") or ["--"])[0]
+        lines = [
+            f"Interface: {iface}",
+            f"Connection: {name}",
+            f"State: {(values.get('GENERAL.STATE') or ['?'])[0]}",
+            f"HW address: {(values.get('GENERAL.HWADDR') or ['?'])[0]}",
+        ]
+        if name and name != "--":
+            try:
+                mode = run(
+                    ["-g", "ipv4.method", "connection", "show", "id", name],
+                    timeout=10,
+                )
+                if mode.returncode == 0:
+                    lines.append(f"IPv4 method: {mode.stdout.strip() or 'unknown'}")
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        for address in values.get("IP4.ADDRESS", []):
+            lines.append(f"IPv4: {address}")
+        for gateway in values.get("IP4.GATEWAY", []):
+            lines.append(f"Gateway: {gateway}")
+        for dns in values.get("IP4.DNS", []):
+            lines.append(f"DNS: {dns}")
+        try:
+            wifi = run(
+                [
+                    "-t",
+                    "-f",
+                    "IN-USE,SSID,SIGNAL,SECURITY,FREQ,CHAN",
+                    "device",
+                    "wifi",
+                    "list",
+                    "ifname",
+                    iface,
+                ],
+                timeout=15,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            wifi = None
+        if wifi is not None and wifi.returncode == 0:
+            for line in wifi.stdout.splitlines():
+                fields = parse_terse(line)
+                if len(fields) < 6 or fields[0].strip() != "*":
+                    continue
+                signal, freq, chan = fields[2], fields[4], fields[5]
+                try:
+                    mhz = int(float(freq))
+                    band = "2.4GHz" if mhz < 3000 else f"{mhz // 1000}GHz"
+                except ValueError:
+                    band = "?"
+                lines.append(f"SSID: {fields[1]}")
+                lines.append(f"Signal: {signal}%")
+                lines.append(f"Security: {fields[3]}")
+                lines.append(f"Band/channel: {band} / {chan}")
+                break
+        return True, "\n".join(lines)
+
     # ------------------------------------------------------------- connecting
     def connect(
         self,

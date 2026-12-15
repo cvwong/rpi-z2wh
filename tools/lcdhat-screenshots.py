@@ -48,6 +48,7 @@ def main():
                 MenuEntry("Wi-Fi", none),
                 MenuEntry("Ethernet", none),
                 MenuEntry("System", none),
+                MenuEntry("Remote", none),
                 MenuEntry("Display", none),
                 MenuEntry("Power", none),
             ],
@@ -68,6 +69,7 @@ def main():
                 MenuEntry("Connect hidden network", none),
                 MenuEntry("Wi-Fi radio", none, right="ON"),
                 MenuEntry("Current connection", none),
+                MenuEntry("IPv4 settings", none),
                 MenuEntry("Forget current network", none),
             ],
             0,
@@ -122,9 +124,47 @@ def main():
     save(
         renderer,
         output,
-        "system.png",
-        renderer.pager("SYSTEM", renderer.wrap_text(system), 0, status,
+        "overview.png",
+        renderer.pager("OVERVIEW", renderer.wrap_text(system), 0, status,
                        hint="up/down scroll"),
+    )
+    save(
+        renderer,
+        output,
+        "system.png",
+        renderer.menu(
+            "SYSTEM",
+            [
+                MenuEntry("Overview", none),
+                MenuEntry("Network tools", none),
+                MenuEntry("Remote access", none),
+                MenuEntry("Time & clock", none),
+                MenuEntry("Maintenance", none),
+                MenuEntry("Software", none),
+            ],
+            0,
+            0,
+            status,
+            hint="press: open",
+        ),
+    )
+    save(
+        renderer,
+        output,
+        "remote.png",
+        renderer.menu(
+            "REMOTE",
+            [
+                MenuEntry("SSH server", none, right="OFF"),
+                MenuEntry("Hostname & mDNS", none),
+                MenuEntry("IPv4 addresses", none),
+                MenuEntry("Default password", none),
+            ],
+            0,
+            0,
+            status,
+            hint="press: toggle",
+        ),
     )
     print(output)
 

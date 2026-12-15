@@ -13,3 +13,8 @@ i2c-tools
 # ethtool is already declared by stage2/01-sys-tweaks.
 lldpd
 netcat-openbsd
+
+# Network tools and mDNS status used by the Remote / Network menus.
+traceroute
+avahi-daemon
+libnss-mdns

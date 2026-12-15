@@ -10,11 +10,15 @@ into an image for:
 
 It boots **straight into a joystick menu**. There is no tty1 login prompt and
 no first-boot account wizard.  The menu is the only local UI.  SSH is disabled
-in the example build configuration.
+in the example build configuration, but the **Remote** menu can enable or
+disable it at runtime; the image still ships the default `pi`/`raspberry`
+account, so change that password before opening SSH to a network.
 
 ![Main menu](docs/screenshots/main.png)
 ![Wi-Fi password keyboard](docs/screenshots/keyboard.png)
 ![Wi-Fi scan](docs/screenshots/scan.png)
+![System menu](docs/screenshots/system.png)
+![Remote access](docs/screenshots/remote.png)
 
 ## The hardware map
 
@@ -81,20 +85,32 @@ screen.  The physical joystick remains on the right side of the Waveshare
 board.
 
 The on-screen keyboard's bottom row is `abc`/`ABC`/`123`/`#+=` (cycle the
-character set), `SPC`, `DEL`, `ESC`, `OK`.  It supports lowercase, uppercase,
-digits, and the punctuation needed for WPA passphrases.  The password field
-is masked; SSIDs are shown as typed.
+character set), `<`/`>` (move the text cursor), `SPC`, `DEL`, `ESC`, `OK`.
+It supports lowercase, uppercase, digits, and the punctuation needed for WPA
+passphrases.  The password field is masked; SSIDs are shown as typed.  The
+cursor can be moved into existing text, and typing/DEL insert or delete at
+that position.
 
 ## Menu
 
 * **Wi-Fi** — scan and join, hidden network, radio on/off, current connection
-  details, forget the current connection.  WPA/WPA2, WPA3/SAE and WPA2/WPA3
-  mixed networks are attempted with NetworkManager.  Enterprise (802.1X) and
-  WEP networks are not supported by the menu.
+  details, IPv4 settings (DHCP or a static address/gateway/DNS), forget the
+  current connection.  WPA/WPA2, WPA3/SAE and WPA2/WPA3 mixed networks are
+  attempted with NetworkManager.  Enterprise (802.1X) and WEP networks are
+  not supported by the menu.
 * **Ethernet** — `cz-eth status`, link, DHCP lease, switch LLDP/CDP, internet
   check, ARP sweep, TCP ports.
-* **System** — hostname, OS, kernel, uptime, load, temperature, memory, disk,
-  battery, Wi-Fi/Ethernet names and IPv4 addresses.
+* **System** — Overview (hostname, OS, kernel, uptime, load, temperature,
+  memory, disk, battery, Wi-Fi/Ethernet names and IPv4 addresses), Network
+  tools (interfaces, routes, ping gateway/1.1.1.1, DNS lookup, traceroute,
+  Wi-Fi details, static IPv4), Remote access, Time & clock (NTP status/sync,
+  timezone, set date/time, RTC status), Maintenance (service status, menu/
+  NetworkManager logs, warnings, restart NetworkManager) and Software
+  (version, GitHub check, menu update).
+* **Remote** — SSH server on/off (enables or disables `ssh.service` and
+  `ssh.socket`), hostname/mDNS status, IPv4 addresses, and a default-password
+  reminder.  Enabling SSH requires the current `pi`/`raspberry` password to
+  be changed first on any network you do not fully trust.
 * **Display** — screen timeout, screen rotation, turn screen off.  Choosing a
   rotation rewrites `config.txt` and offers to reboot immediately.
 * **Power** — reboot or shutdown.
@@ -111,11 +127,11 @@ adjustable in **Display**.
 so the stock Raspberry Pi OS first-boot user wizard does not appear.
 
 The build still creates the first user required by pi-gen (the example config
-uses `pi` / `raspberry`).  It is not exposed by the panel, `ENABLE_SSH=0` in
-`config.pizero-lcdhat`, and serial gettys are masked as well.  The serial
-console still carries kernel/early-boot diagnostics (`console=serial0,115200`)
-but does not present a login prompt.  If you later enable SSH or unmask a
-serial getty, change `FIRST_USER_PASS` to something private and rebuild.
+uses `pi` / `raspberry`).  `ENABLE_SSH=0` in `config.pizero-lcdhat` means SSH
+is off at boot, and serial gettys are masked as well.  The **Remote** menu
+can turn SSH on at runtime; change the default password (`passwd`) before
+doing so.  The serial console still carries kernel/early-boot diagnostics
+(`console=serial0,115200`) but does not present a login prompt.
 
 ## Build
 
@@ -169,11 +185,11 @@ tests/run-lcdhat-tests.sh
 tools/verify-lcdhat-image.sh deploy/<image>.img.xz
 ```
 
-The tests cover the keyboard state machine, nmcli terse parsing and
-argument construction, PiSugar register decoding, framebuffer pixel
-encoding, Pillow rendering, the status header, and the screenblank/event
-loop.  No GPIO, SPI, or Raspberry Pi is required.  `tools/lcdhat-screenshots.py`
-regenerates the documentation PNGs.
+The 80 host tests cover the keyboard state machine including the text cursor,
+nmcli terse parsing and argument construction, SSH/timezone/update helpers,
+PiSugar register decoding, framebuffer pixel encoding, Pillow rendering, the
+status header, and the screenblank/event loop.  No GPIO, SPI, or Raspberry Pi
+is required.  `tools/lcdhat-screenshots.py` regenerates the documentation PNGs.
 
 `verify-lcdhat-image.sh` reads the partitions with `sfdisk`, `mcopy` and
 `debugfs` (no root or loop mounts) and checks the custom ST7735S overlay, the fbtft driver,
@@ -204,8 +220,18 @@ Raspberry Pi OS `resize` initramfs path.
 
 * Enterprise Wi-Fi (802.1X), WEP, and WPA-PSK with unusual non-ASCII
   passphrases are not supported by the menu.
-* There is no terminal on the LCD and SSH is off by default.  The menu is the
-  appliance UI.
+* There is no terminal on the LCD.  SSH is off at boot; the Remote menu can
+  enable it.  The menu is the appliance UI.
+* The Time page uses systemd's NTP/timezone support.  The PiSugar 3's own I2C
+  RTC is not integrated, so "RTC time" is only shown when a kernel RTC exists.
+* Static IPv4 changes are applied immediately and can drop the current Wi-Fi
+  link.  The menu is local, so you can still change it back from the panel;
+  use DHCP if the address is unreachable.
+* `Software → Update menu` downloads the current GitHub `main` menu package
+  into `/usr/local/lib/lcdhat`, backs up the old package under
+  `/var/lib/lcdhat/backups/`, and restarts the service.  It needs outbound
+  HTTPS; only update from a commit you trust.  The image's build commit is
+  stored in `/usr/local/lib/lcdhat/VERSION`.
 * The menu's Shutdown runs `systemctl poweroff`; it does not send the PiSugar
   battery's I2C force-shutdown command.  Use the PiSugar power button if your
   model needs the battery output cut explicitly.

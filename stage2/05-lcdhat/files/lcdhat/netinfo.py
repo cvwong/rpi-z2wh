@@ -70,3 +70,28 @@ def ip_addresses() -> list[str]:
 
 def interface_label(iface: str) -> str:
     return f"{iface} (USB Ethernet)" if iface.startswith(("eth", "en")) else iface
+
+
+def default_gateway() -> Optional[str]:
+    ip = shutil.which("ip")
+    if not ip:
+        return None
+    try:
+        proc = subprocess.run(
+            [ip, "-4", "route", "show", "default"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"},
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        return None
+    for line in proc.stdout.splitlines():
+        fields = line.split()
+        if "via" in fields:
+            index = fields.index("via") + 1
+            if index < len(fields):
+                return fields[index]
+    return None

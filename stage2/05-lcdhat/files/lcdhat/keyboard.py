@@ -46,10 +46,10 @@ PAGES: tuple[tuple[str, ...], ...] = (
 )
 
 MODE_LABELS = ("abc", "ABC", "123", "#+=")
-FUNC_LABELS = ("", "SPC", "DEL", "ESC", "OK")
+FUNC_LABELS = ("", "<", ">", "SPC", "DEL", "ESC", "OK")
 ROWS = 5
 COLS = 6
-N_FUNCS = 5
+N_FUNCS = 7
 
 
 @dataclass
@@ -64,6 +64,13 @@ class KeyboardState:
     focus: str = "grid"
     func: int = 0
     message: str = ""
+    cursor: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.cursor is None:
+            self.cursor = len(self.value)
+        else:
+            self.cursor = max(0, min(int(self.cursor), len(self.value)))
 
     def cells(self) -> tuple[str, ...]:
         return PAGES[self.page]
@@ -86,7 +93,9 @@ class KeyboardState:
         if len(self.value) >= self.max_len:
             self.message = f"Max {self.max_len} chars"
             return
-        self.value += ch
+        cursor = max(0, min(self.cursor or 0, len(self.value)))
+        self.value = self.value[:cursor] + ch + self.value[cursor:]
+        self.cursor = cursor + 1
         self.message = ""
 
     def handle(self, event: Event) -> tuple[str, str]:
@@ -146,13 +155,20 @@ class KeyboardState:
                 self.page = (self.page + 1) % len(PAGES)
                 self.message = ""
             elif self.func == 1:
-                self._add(" ")
+                self.cursor = max(0, (self.cursor or 0) - 1)
             elif self.func == 2:
-                self.value = self.value[:-1]
-                self.message = ""
+                self.cursor = min(len(self.value), (self.cursor or 0) + 1)
             elif self.func == 3:
-                return Result.CANCEL, self.value
+                self._add(" ")
             elif self.func == 4:
+                cursor = max(0, min(self.cursor or 0, len(self.value)))
+                if cursor:
+                    self.value = self.value[:cursor - 1] + self.value[cursor:]
+                    self.cursor = cursor - 1
+                self.message = ""
+            elif self.func == 5:
+                return Result.CANCEL, self.value
+            elif self.func == 6:
                 if self.value or self.allow_empty:
                     return Result.DONE, self.value
                 self.message = "Type a value first"

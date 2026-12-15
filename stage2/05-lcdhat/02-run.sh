@@ -8,6 +8,9 @@ cp -a files/lcdhat "${ROOTFS_DIR}/usr/local/lib/lcdhat"
 find "${ROOTFS_DIR}/usr/local/lib/lcdhat" -type d -name __pycache__ -prune -exec rm -rf {} +
 find "${ROOTFS_DIR}/usr/local/lib/lcdhat" -type f -name '*.pyc' -delete
 chmod -R u=rwX,go=rX "${ROOTFS_DIR}/usr/local/lib/lcdhat"
+# The on-LCD Software page compares this with the GitHub main commit.
+printf '%s\n' "${GIT_HASH:-unknown}" > "${ROOTFS_DIR}/usr/local/lib/lcdhat/VERSION"
+chmod 0644 "${ROOTFS_DIR}/usr/local/lib/lcdhat/VERSION"
 install -D -m 0755 files/lcdhat-menu "${ROOTFS_DIR}/usr/local/bin/lcdhat-menu"
 install -D -m 0644 files/lcdhat-menu.service \
   "${ROOTFS_DIR}/etc/systemd/system/lcdhat-menu.service"
