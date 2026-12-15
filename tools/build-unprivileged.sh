@@ -677,5 +677,14 @@ if [ -f "$ROOTFS_DIR/boot/firmware/cmdline.txt" ] || [ -f "$ROOTFS_DIR/boot/firm
 fi
 mkdir -p "$ROOTFS_DIR/boot/firmware"
 [ -f "$BOOT_TREE/cmdline.txt" ] || die "boot tree was not created"
+
+# The image marker is not keyed by the commit hash, but the archive name is.
+# A new commit therefore needs a fresh image even though the rootfs is done.
+if [ -f "$STEP_DIR/image.done" ] && \
+   [ ! -f "${DEPLOY_DIR}/${ARCHIVE_FILENAME}.img.xz" ]; then
+    rm -f "$STEP_DIR/image.done"
+fi
 run_step image
+[ -f "${DEPLOY_DIR}/${ARCHIVE_FILENAME}.img.xz" ] || \
+    die "image step did not produce ${ARCHIVE_FILENAME}.img.xz"
 log "build finished: ${DEPLOY_DIR}/${ARCHIVE_FILENAME}.img.xz"
