@@ -197,7 +197,7 @@ tests/run-lcdhat-tests.sh
 tools/verify-lcdhat-image.sh deploy/<image>.img.xz
 ```
 
-The 85 host tests cover the keyboard state machine including the text cursor,
+The 86 host tests cover the keyboard state machine including the text cursor,
 nmcli terse parsing and argument construction, multi-Wi-Fi device selection,
 SSH/timezone/update helpers, PiSugar register decoding, framebuffer pixel
 encoding, Pillow rendering, the status header, and the screenblank/event
