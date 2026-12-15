@@ -31,7 +31,8 @@ sed -i '/^dtoverlay=adafruit-st7735r,/d' "$CFG"
 sed -i '/^dtoverlay=lcdhat-st7735r/d' "$CFG"
 
 BOOT_DIR="$(dirname "$CFG")"
-install -D -m 0644 files/lcdhat-st7735r.dtbo \
+mkdir -p "${BOOT_DIR}/overlays"
+install -m 0644 files/lcdhat-st7735r.dtbo \
     "${BOOT_DIR}/overlays/lcdhat-st7735r.dtbo"
 
 cat >> "$CFG" <<'CONFIG'
