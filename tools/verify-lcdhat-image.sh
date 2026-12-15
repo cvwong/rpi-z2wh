@@ -127,6 +127,8 @@ check "lcdhat-menu service starts the menu" \
     "root_cat /etc/systemd/system/lcdhat-menu.service | grep -qx 'ExecStart=/usr/local/bin/lcdhat-menu'"
 check "getty@tty1 is masked" \
     "[ \"\$(root_link /etc/systemd/system/getty@tty1.service)\" = /dev/null ]"
+check "serial getty is masked" \
+    "[ \"\$(root_link /etc/systemd/system/serial-getty@.service)\" = /dev/null ]"
 check "SSH is not enabled" \
     "! root_has /etc/systemd/system/multi-user.target.wants/ssh.service && ! root_has /etc/systemd/system/multi-user.target.wants/sshd.service"
 check "cloud-init is disabled" "root_has /etc/cloud/cloud-init.disabled"

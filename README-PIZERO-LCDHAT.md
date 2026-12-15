@@ -106,9 +106,11 @@ adjustable in **Display**.
 so the stock Raspberry Pi OS first-boot user wizard does not appear.
 
 The build still creates the first user required by pi-gen (the example config
-uses `pi` / `raspberry`).  It is not exposed by the panel and `ENABLE_SSH=0`
-in `config.pizero-lcdhat`.  If you later enable SSH, or enable a serial
-getty, change `FIRST_USER_PASS` to something private and rebuild.
+uses `pi` / `raspberry`).  It is not exposed by the panel, `ENABLE_SSH=0` in
+`config.pizero-lcdhat`, and serial gettys are masked as well.  The serial
+console still carries kernel/early-boot diagnostics (`console=serial0,115200`)
+but does not present a login prompt.  If you later enable SSH or unmask a
+serial getty, change `FIRST_USER_PASS` to something private and rebuild.
 
 ## Build
 

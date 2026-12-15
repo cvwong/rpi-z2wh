@@ -17,6 +17,10 @@ chmod 644 "${ROOTFS_DIR}/etc/systemd/system/userconfig.service.d/10-no-firstboot
 on_chroot << 'CHROOT'
 systemctl disable getty@tty1.service 2>/dev/null || true
 systemctl mask getty@tty1.service
+# The UART keeps printing the kernel command line, but it must not present a
+# login prompt either.  Masking the template disables all serial-getty ports.
+systemctl mask serial-getty@.service serial-getty@ttyAMA0.service \
+    serial-getty@ttyS0.service 2>/dev/null || true
 systemctl disable userconfig.service 2>/dev/null || true
 CHROOT
 
