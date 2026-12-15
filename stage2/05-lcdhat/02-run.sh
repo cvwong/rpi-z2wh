@@ -23,6 +23,9 @@ install -D -m 0755 files/cz-eth "${ROOTFS_DIR}/usr/local/bin/cz-eth"
 # NetworkManager must be ready for the Wi-Fi pages, but the menu starts with
 # or without it and simply shows the current state.
 on_chroot <<'CHROOT'
+apt-get update -qq
+apt-get install -y --no-install-recommends traceroute
+apt-get clean
 systemctl enable lcdhat-menu.service
 systemctl enable lldpd.service
 systemctl mask getty@tty1.service || true
