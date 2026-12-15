@@ -96,7 +96,7 @@ class WifiManager:
             target = Path(f"/sys/class/net/{name}/device").resolve()
         except OSError:
             return False
-        return "usb" in target.parts
+        return any(part.startswith("usb") for part in target.parts)
 
     def _driver(self, name: str) -> str:
         try:

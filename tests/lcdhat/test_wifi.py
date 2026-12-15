@@ -211,6 +211,19 @@ class WifiTests(unittest.TestCase):
         with mock.patch.object(manager, "devices", return_value=devices):
             self.assertEqual(manager.interface(), "wlan1")
 
+    def test_usb_sysfs_path_with_usbN(self):
+        manager = wifi.WifiManager()
+
+        class FakePath:
+            def __init__(self, _path):
+                self.parts = ("/", "sys", "devices", "usb1", "1-1", "1-1.3")
+
+            def resolve(self):
+                return self
+
+        with mock.patch.object(wifi, "Path", FakePath):
+            self.assertTrue(manager._is_usb("wlan1"))
+
     def test_snapshot_follows_selected_usb(self):
         manager = wifi.WifiManager()
         devices = [
