@@ -24,7 +24,12 @@ install -D -m 0755 files/cz-eth "${ROOTFS_DIR}/usr/local/bin/cz-eth"
 # or without it and simply shows the current state.
 on_chroot <<'CHROOT'
 apt-get update -qq
-apt-get install -y --no-install-recommends traceroute
+# The cached image has a held package from the first build.  A normal install
+# wants to change it; download/extract just the traceroute payload instead.
+cd /tmp
+apt-get download traceroute
+dpkg-deb -x /tmp/traceroute_*.deb /
+rm -f /tmp/traceroute_*.deb
 apt-get clean
 systemctl enable lcdhat-menu.service
 systemctl enable lldpd.service
