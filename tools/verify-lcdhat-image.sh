@@ -144,7 +144,7 @@ check "menu build version installed" "root_has /usr/local/lib/lcdhat/VERSION"
 check "menu docs installed" "root_has /usr/local/lib/lcdhat/README.md"
 check "traceroute installed" "root_has /usr/bin/traceroute"
 check "USB Wi-Fi firmware installed" \
-    "root_has /lib/firmware/mt7601u/mt7601u.bin"
+    "root_has /lib/firmware/mt7601u.bin"
 check "cz-eth installed" "root_has /usr/local/bin/cz-eth"
 check "settings directory" "root_has /var/lib/lcdhat"
 check "systemd journal persists" "root_has /etc/systemd/journald.conf.d/lcdhat.conf"
