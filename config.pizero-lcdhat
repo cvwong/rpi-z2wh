@@ -1,0 +1,27 @@
+# Build configuration for the Raspberry Pi Zero 2 W + Waveshare 1.44" LCD HAT
+# image.  Build with:  sudo ./build.sh -c config.pizero-lcdhat
+#
+# The LCD HAT menu is the only local UI.  There is no tty1 login prompt and
+# no first-boot user wizard.  Remote SSH is off by default; set ENABLE_SSH=1
+# (and choose a new FIRST_USER_PASS) if you need it.
+
+IMG_NAME='pizero2w-lcdhat'
+RELEASE='trixie'
+ARCH='arm64'
+STAGE_LIST="stage0 stage1 stage2"
+DEPLOY_COMPRESSION='xz'
+COMPRESSION_LEVEL=6
+
+TARGET_HOSTNAME='pizero-lcdhat'
+LOCALE_DEFAULT='en_US.UTF-8'
+KEYBOARD_KEYMAP='us'
+KEYBOARD_LAYOUT='English (US)'
+TIMEZONE_DEFAULT='Asia/Kuala_Lumpur'
+WPA_COUNTRY='MY'
+
+FIRST_USER_NAME='pi'
+FIRST_USER_PASS='raspberry'
+DISABLE_FIRST_BOOT_USER_RENAME=1
+ENABLE_SSH=0
+PASSWORDLESS_SUDO=0
+ENABLE_CLOUD_INIT=0

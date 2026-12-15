@@ -18,3 +18,7 @@ work/
 rootfs/
 /config
 /01-run.sh
+
+# Python bytecode from host-side menu tests
+__pycache__/
+*.pyc

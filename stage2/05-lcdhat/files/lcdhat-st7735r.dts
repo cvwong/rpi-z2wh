@@ -1,0 +1,57 @@
+/*
+ * Waveshare 1.44" 128x128 LCD HAT (ST7735S) on a Raspberry Pi.
+ *
+ * The Raspberry Pi kernel builds the legacy fbtft fb_st7735r driver
+ * (CONFIG_FB_TFT_ST7735R=m) but not the DRM st7735r tiny driver.  The stock
+ * adafruit18 overlay hard-codes 128x160; this overlay instantiates the same
+ * fbtft driver with the 128x128 Waveshare geometry and the adafruit18_green
+ * address-window offsets.
+ *
+ * GPIO flags are numeric to keep this source buildable with a bare dtc:
+ *   1 = GPIO_ACTIVE_LOW, 0 = GPIO_ACTIVE_HIGH.
+ */
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2835";
+
+	fragment@0 {
+		target = <&spidev0>;
+		__overlay__ {
+			status = "disabled";
+		};
+	};
+
+	fragment@1 {
+		target = <&spi0>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			lcdhat: lcdhat@0 {
+				compatible = "fbtft,adafruit18_green";
+				reg = <0>;
+				spi-max-frequency = <16000000>;
+				rotate = <180>;
+				buswidth = <8>;
+				fps = <50>;
+				width = <128>;
+				height = <128>;
+				bgr;
+				reset-gpios = <&gpio 27 1>;
+				dc-gpios = <&gpio 25 0>;
+				led-gpios = <&gpio 24 0>;
+				debug = <0>;
+			};
+		};
+	};
+
+	__overrides__ {
+		rotate = <&lcdhat>,"rotate:0";
+		speed = <&lcdhat>,"spi-max-frequency:0";
+		fps = <&lcdhat>,"fps:0";
+		debug = <&lcdhat>,"debug:0";
+	};
+};

@@ -1,0 +1,209 @@
+# PiZero 2 W + Waveshare 1.44" LCD HAT image
+
+This fork turns [cvwong/cardputerzero-pigen](https://github.com/cvwong/cardputerzero-pigen)
+into an image for:
+
+* Raspberry Pi Zero 2 W (arm64)
+* Waveshare 1.44" LCD HAT, 128x128 ST7735S, SPI, 5-way joystick + 3 keys
+* Waveshare Ethernet/USB HUB HAT (RTL8152B USB Ethernet + 3-port USB hub)
+* PiSugar 2/3 battery (I2C battery telemetry)
+
+It boots **straight into a joystick menu**. There is no tty1 login prompt and
+no first-boot account wizard.  The menu is the only local UI.  SSH is disabled
+in the example build configuration.
+
+![Main menu](docs/screenshots/main.png)
+![Wi-Fi password keyboard](docs/screenshots/keyboard.png)
+![Wi-Fi scan](docs/screenshots/scan.png)
+
+## The hardware map
+
+The Pi Zero 2 W Raspberry Pi kernel builds the legacy fbtft `fb_st7735r`
+driver (`CONFIG_FB_TFT_ST7735R=m`) but not the newer DRM `st7735r` tiny driver.
+The stock `adafruit18` overlay is hard-coded to 128x160, so this fork ships a
+small custom overlay, `lcdhat-st7735r.dtbo`, that instantiates the same fbtft
+driver at 128x128 with the `adafruit18_green` address-window offsets,
+`rotate=180`, `bgr`, and the Waveshare GPIOs.  `stage2/05-lcdhat/01-run.sh`
+installs the overlay and appends:
+
+```ini
+dtparam=i2c_arm=on
+dtparam=spi=on
+dtoverlay=lcdhat-st7735r,rotate=180
+disable_splash=1
+```
+
+The committed `.dtbo` is built from
+`stage2/05-lcdhat/files/lcdhat-st7735r.dts` with `dtc -@ -I dts -O dtb`; the
+`.dts` is the source of truth for the GPIO and fbtft properties.
+
+Those are the Waveshare pins:
+
+| Function | BCM GPIO |
+| --- | ---: |
+| LCD SCLK / MOSI / CS | 11 / 10 / 8 |
+| LCD DC / RST / BL | 25 / 27 / 24 |
+| Joystick up / down / left / right / press | 6 / 19 / 5 / 26 / 13 |
+| KEY1 / KEY2 / KEY3 | 21 / 20 / 16 |
+
+The joystick and keys are read with `gpiozero` (`python3-gpiozero` +
+`python3-rpi-lgpio`); the fbtft display is a 128x128, 16-bpp framebuffer
+rendered with Pillow and written to `/dev/fbN`.  The menu runs as a systemd
+service (`lcdhat-menu.service`) directly on the framebuffer.  It does not need
+a desktop, X, Wayland, or an X11 terminal.  The fbtft backlight class device
+has `max_brightness=0`, so the menu switches it through `bl_power` instead of
+`brightness`.
+
+The Waveshare Ethernet HAT uses the standard `r8152` kernel driver and
+NetworkManager, so it appears as an ordinary USB Ethernet interface.  The
+menu's Ethernet page runs the same `cz-eth` diagnostics that shipped with the
+CardputerZero image (link, DHCP lease, LLDP/CDP switch, ping/DNS, ARP sweep,
+TCP ports).
+
+The PiSugar battery is read directly over I2C (`smbus2`) at 0x57 (PiSugar 3)
+or 0x75 (PiSugar 2); a kernel `/sys/class/power_supply` battery is also
+accepted.  There is no `pisugar-server` daemon dependency.
+
+## Controls
+
+| Control | Action |
+| --- | --- |
+| Joystick up / down | move the selection, or scroll text |
+| Joystick left | back / previous page |
+| Joystick press | select, or type the highlighted key |
+| KEY1 (left key) | back / cancel |
+| KEY2 (middle key) | return to the main menu |
+| KEY3 (right key) | panel backlight off; any control wakes it |
+
+The on-screen keyboard's bottom row is `abc`/`ABC`/`123`/`#+=` (cycle the
+character set), `SPC`, `DEL`, `ESC`, `OK`.  It supports lowercase, uppercase,
+digits, and the punctuation needed for WPA passphrases.  The password field
+is masked; SSIDs are shown as typed.
+
+## Menu
+
+* **Wi-Fi** — scan and join, hidden network, radio on/off, current connection
+  details, forget the current connection.  WPA/WPA2, WPA3/SAE and WPA2/WPA3
+  mixed networks are attempted with NetworkManager.  Enterprise (802.1X) and
+  WEP networks are not supported by the menu.
+* **Ethernet** — `cz-eth status`, link, DHCP lease, switch LLDP/CDP, internet
+  check, ARP sweep, TCP ports.
+* **System** — hostname, OS, kernel, uptime, load, temperature, memory, disk,
+  battery, Wi-Fi/Ethernet names and IPv4 addresses.
+* **Display** — screen timeout, screen rotation, turn screen off.  Choosing a
+  rotation rewrites `config.txt` and offers to reboot immediately.
+* **Power** — reboot or shutdown.
+
+The top bar shows the page title, `W` Wi-Fi state (green connected, amber
+radio on but not connected, grey radio off), `E` Ethernet link, battery
+percentage and the clock.  Screen blanking defaults to 5 minutes and is
+adjustable in **Display**.
+
+## Boot/login behaviour
+
+`lcdhat-menu.service` is enabled and `getty@tty1.service` is masked.  The
+`userconfig.service` override from the CardputerZero image is kept disabled,
+so the stock Raspberry Pi OS first-boot user wizard does not appear.
+
+The build still creates the first user required by pi-gen (the example config
+uses `pi` / `raspberry`).  It is not exposed by the panel and `ENABLE_SSH=0`
+in `config.pizero-lcdhat`.  If you later enable SSH, or enable a serial
+getty, change `FIRST_USER_PASS` to something private and rebuild.
+
+## Build
+
+### Normal pi-gen build (root)
+
+```sh
+sudo ./build.sh -c config.pizero-lcdhat
+```
+
+The image lands under `deploy/`.  The example config uses:
+
+* arm64 (`ARCH=arm64`)
+* only `stage0 stage1 stage2` (Lite — no desktop)
+* `TIMEZONE_DEFAULT=Asia/Kuala_Lumpur`
+* `WPA_COUNTRY=MY`
+* hostname `pizero-lcdhat`
+* SSH disabled, first-boot rename disabled
+
+If your environment needs a different resolver during the build, pass
+`BUILD_NAMESERVER=<ip>` on the command line (it is written only into the
+build chroot, not the final image outside NetworkManager).
+
+### Build without root
+
+On a machine with no sudo, use the unprivileged builder:
+
+```sh
+./tools/build-unprivileged.sh -c config.pizero-lcdhat
+```
+
+It creates a user namespace, runs the arm64 userland under
+`qemu-aarch64-static`, and uses a matching arm64 `libfakeroot` client with the
+host's fakeroot daemon to preserve file ownership.  The actual image is
+assembled with `mke2fs -d`, `mkfs.vfat`, mtools, parted and xz, without loop
+mounts or root.  Requirements are listed at the top of the script.
+
+The unprivileged helper skips `export-image/02-set-sources` (an extra apt
+dist-upgrade) by default; set `LCDHAT_EXPORT_UPGRADE=1` to include it.  Both
+build paths install the same pi-gen stages and run the same finalisation
+cleanup.  Each stage/sub-stage is a fakeroot checkpoint in
+`work/<name>-unpriv/steps/`; delete a `.done` marker to rerun that step.
+The unprivileged build cannot mount sysfs, which `MODULES=dep` needs, so it
+generates the shipped initramfs with `MODULES=most` and leaves the stock
+`MODULES=dep` setting in the image for later kernel updates.  A normal root
+build produces the standard, smaller `MODULES=dep` initramfs.
+
+## Tests
+
+```sh
+tests/run-lcdhat-tests.sh
+tools/verify-lcdhat-image.sh deploy/<image>.img.xz
+```
+
+The tests cover the keyboard state machine, nmcli terse parsing and
+argument construction, PiSugar register decoding, framebuffer pixel
+encoding, Pillow rendering, the status header, and the screenblank/event
+loop.  No GPIO, SPI, or Raspberry Pi is required.  `tools/lcdhat-screenshots.py`
+regenerates the documentation PNGs.
+
+`verify-lcdhat-image.sh` reads the partitions with `sfdisk`, `mcopy` and
+`debugfs` (no root or loop mounts) and checks the custom ST7735S overlay, the fbtft driver,
+forced boot settings, the no-login systemd units, the menu service and app,
+the PiZero/PiSugar packages, the kernel, and the Waveshare Ethernet driver.
+
+The CardputerZero-specific stages, tests, `tools/verify-image.sh` and the old
+GitHub Actions workflow are retained in the tree as upstream reference; the
+PiZero port uses `config.pizero-lcdhat`, `stage2/05-lcdhat` and the commands
+above.
+
+## Flash
+
+After a build:
+
+```sh
+xz -dc deploy/<image>.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+```
+
+or use Raspberry Pi Imager / balenaEtcher and flash the `.img.xz` **without**
+Imager's OS customisation.  The image brings its own Wi-Fi menu; Imager's
+first-run files are not needed and would bypass the menu's account story.
+
+The image grows its root partition on first boot using the standard
+Raspberry Pi OS `resize` initramfs path.
+
+## Known limits
+
+* Enterprise Wi-Fi (802.1X), WEP, and WPA-PSK with unusual non-ASCII
+  passphrases are not supported by the menu.
+* There is no terminal on the LCD and SSH is off by default.  The menu is the
+  appliance UI.
+* The menu's Shutdown runs `systemctl poweroff`; it does not send the PiSugar
+  battery's I2C force-shutdown command.  Use the PiSugar power button if your
+  model needs the battery output cut explicitly.
+* Screen rotation is written to `/boot/firmware/config.txt`; the menu offers
+  to reboot immediately because the kernel overlay only reads it at boot.
+* The CardputerZero hardware stages (`stage2/05-cardputerzero` and
+  `stage2/06-cpz-features`) are disabled with `SKIP`; the useful networking
+  tools (`cz-eth`) are carried into `stage2/05-lcdhat`.

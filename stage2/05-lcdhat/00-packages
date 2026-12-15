@@ -1,0 +1,15 @@
+# UI runtime for the 1.44" LCD HAT menu.
+python3-pil
+fonts-dejavu-core
+python3-gpiozero
+python3-rpi-lgpio
+python3-smbus2
+
+# PiSugar battery bus (I2C) and diagnostics.
+i2c-tools
+
+# Ethernet diagnostics ported from the CardputerZero image: cz-eth reads
+# LLDP/CDP neighbours through lldpd and tests TCP services through nc.
+# ethtool is already declared by stage2/01-sys-tweaks.
+lldpd
+netcat-openbsd

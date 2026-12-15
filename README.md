@@ -1,5 +1,12 @@
 # pi-gen
 
+> **This fork is the Raspberry Pi Zero 2 W + Waveshare 1.44" LCD HAT port.**
+> It boots directly into a joystick menu with an on-screen Wi-Fi keyboard and
+> supports the Waveshare Ethernet/USB HUB HAT and PiSugar battery.  See
+> [README-PIZERO-LCDHAT.md](README-PIZERO-LCDHAT.md) for the hardware map,
+> controls, build and flashing instructions.  The upstream pi-gen
+> documentation follows below.
+
 Tool used to create Raspberry Pi OS images, and custom images based on Raspberry Pi OS,
 which was in turn derived from the Raspbian project.
 
