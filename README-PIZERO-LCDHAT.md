@@ -6,6 +6,8 @@ into an image for:
 * Raspberry Pi Zero 2 W (arm64)
 * Waveshare 1.44" LCD HAT, 128x128 ST7735S, SPI, 5-way joystick + 3 keys
 * Waveshare Ethernet/USB HUB HAT (RTL8152B USB Ethernet + 3-port USB hub)
+* Optional USB Wi-Fi dongle on the HUB HAT (the menu auto-detects it;
+  `rtw88_8822bu` / Realtek RTL88x2BU is tested)
 * PiSugar 2/3 battery (I2C battery telemetry)
 
 It boots **straight into a joystick menu**. There is no tty1 login prompt and
@@ -64,6 +66,15 @@ menu's Ethernet page runs the same `cz-eth` diagnostics that shipped with the
 CardputerZero image (link, DHCP lease, LLDP/CDP switch, ping/DNS, ARP sweep,
 TCP ports).
 
+The menu enumerates **all** NetworkManager Wi-Fi interfaces and labels each as
+`Built-in (wlan0)` or `USB (wlan1)`.  **Auto** prefers a USB dongle when one
+is present (the built-in remains available), and **Wi-Fi → Wi-Fi device** lets
+you pin a specific interface.  Connections created by the menu use a
+per-interface profile name (`SSID (wlan1)`) so using the dongle does not
+delete the built-in profile.  `firmware-misc-nonfree` is included for common
+MediaTek/Ralink/Realtek USB dongles; dongles requiring an out-of-tree driver
+still need that driver installed.
+
 The PiSugar battery is read directly over I2C (`smbus2`) at 0x57 (PiSugar 3)
 or 0x75 (PiSugar 2); a kernel `/sys/class/power_supply` battery is also
 accepted.  There is no `pisugar-server` daemon dependency.
@@ -94,10 +105,11 @@ that position.
 ## Menu
 
 * **Wi-Fi** — scan and join, hidden network, radio on/off, current connection
-  details, IPv4 settings (DHCP or a static address/gateway/DNS), forget the
-  current connection.  WPA/WPA2, WPA3/SAE and WPA2/WPA3 mixed networks are
-  attempted with NetworkManager.  Enterprise (802.1X) and WEP networks are
-  not supported by the menu.
+  details, **Wi-Fi device** (Auto = USB-first, or pin built-in/USB), IPv4
+  settings (DHCP or a static address/gateway/DNS), forget the active
+  connection.  WPA/WPA2, WPA3/SAE and WPA2/WPA3 mixed networks are attempted
+  with NetworkManager.  Enterprise (802.1X) and WEP networks are not
+  supported by the menu.
 * **Ethernet** — `cz-eth status`, link, DHCP lease, switch LLDP/CDP, internet
   check, ARP sweep, TCP ports.
 * **System** — Overview (hostname, OS, kernel, uptime, load, temperature,
@@ -185,11 +197,12 @@ tests/run-lcdhat-tests.sh
 tools/verify-lcdhat-image.sh deploy/<image>.img.xz
 ```
 
-The 80 host tests cover the keyboard state machine including the text cursor,
-nmcli terse parsing and argument construction, SSH/timezone/update helpers,
-PiSugar register decoding, framebuffer pixel encoding, Pillow rendering, the
-status header, and the screenblank/event loop.  No GPIO, SPI, or Raspberry Pi
-is required.  `tools/lcdhat-screenshots.py` regenerates the documentation PNGs.
+The 85 host tests cover the keyboard state machine including the text cursor,
+nmcli terse parsing and argument construction, multi-Wi-Fi device selection,
+SSH/timezone/update helpers, PiSugar register decoding, framebuffer pixel
+encoding, Pillow rendering, the status header, and the screenblank/event
+loop.  No GPIO, SPI, or Raspberry Pi is required.
+`tools/lcdhat-screenshots.py` regenerates the documentation PNGs.
 
 `verify-lcdhat-image.sh` reads the partitions with `sfdisk`, `mcopy` and
 `debugfs` (no root or loop mounts) and checks the custom ST7735S overlay, the fbtft driver,
@@ -220,6 +233,10 @@ Raspberry Pi OS `resize` initramfs path.
 
 * Enterprise Wi-Fi (802.1X), WEP, and WPA-PSK with unusual non-ASCII
   passphrases are not supported by the menu.
+* USB Wi-Fi support depends on the kernel driver and firmware.  The menu
+  detects any interface NetworkManager exposes, but a dongle whose driver is
+  not in the Raspberry Pi kernel needs an external driver package.  The
+  tested RTL88x2BU uses the in-kernel `rtw88_8822bu` driver and works.
 * There is no terminal on the LCD.  SSH is off at boot; the Remote menu can
   enable it.  The menu is the appliance UI.
 * The Time page uses systemd's NTP/timezone support.  The PiSugar 3's own I2C

@@ -6,6 +6,7 @@ import logging
 import shutil
 import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional
 
 log = logging.getLogger(__name__)
@@ -26,6 +27,23 @@ class Network:
     @property
     def enterprise(self) -> bool:
         return "802.1X" in self.security or "EAP" in self.security
+
+
+@dataclass
+class WifiDevice:
+    name: str
+    state: str
+    connection: str = ""
+    usb: bool = False
+    driver: str = ""
+
+    @property
+    def connected(self) -> bool:
+        return self.state.startswith("connected")
+
+    @property
+    def label(self) -> str:
+        return f"{'USB' if self.usb else 'Built-in'} ({self.name})"
 
 
 def parse_terse(line: str) -> list[str]:
@@ -65,24 +83,73 @@ class WifiManager:
     def __init__(self):
         self._iface: Optional[str] = None
         self._iface_checked = 0.0
+        self.preferred: Optional[str] = None
 
     # --------------------------------------------------------------- topology
-    def interface(self) -> Optional[str]:
+    def set_preferred(self, value: Optional[str]) -> None:
+        """None/"auto" means USB-first auto detection."""
+
+        self.preferred = None if value in (None, "", "auto") else value
+
+    def _is_usb(self, name: str) -> bool:
         try:
-            proc = run(["-t", "-f", "DEVICE,TYPE", "device"], timeout=5)
+            target = Path(f"/sys/class/net/{name}/device").resolve()
+        except OSError:
+            return False
+        return "usb" in target.parts
+
+    def _driver(self, name: str) -> str:
+        try:
+            return Path(f"/sys/class/net/{name}/device/driver").resolve().name
+        except OSError:
+            return ""
+
+    def devices(self) -> list[WifiDevice]:
+        try:
+            proc = run(
+                ["-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"], timeout=5
+            )
         except (OSError, subprocess.TimeoutExpired):
-            return None
+            return []
         if proc.returncode != 0:
-            return None
+            return []
+        result = []
         for line in proc.stdout.splitlines():
             fields = parse_terse(line)
-            if len(fields) >= 2 and fields[1] == "wifi":
-                self._iface = fields[0]
-                return self._iface
-        return None
+            if len(fields) < 3 or fields[1] != "wifi":
+                continue
+            result.append(
+                WifiDevice(
+                    fields[0],
+                    fields[2],
+                    fields[3] if len(fields) > 3 else "",
+                    self._is_usb(fields[0]),
+                    self._driver(fields[0]),
+                )
+            )
+        return result
+
+    def _select(self, devices: list[WifiDevice]) -> Optional[WifiDevice]:
+        if not devices:
+            return None
+        if self.preferred:
+            for device in devices:
+                if device.name == self.preferred:
+                    return device
+        usb = [device for device in devices if device.usb]
+        if usb:
+            connected = [device for device in usb if device.connected]
+            return (connected or usb)[0]
+        connected = [device for device in devices if device.connected]
+        return (connected or devices)[0]
+
+    def interface(self) -> Optional[str]:
+        selected = self._select(self.devices())
+        self._iface = selected.name if selected else None
+        return self._iface
 
     def snapshot(self) -> dict:
-        """One cheap call for the status header."""
+        """Status header: W reflects the selected (auto/USB) interface."""
 
         result = {
             "wifi_present": False,
@@ -91,6 +158,11 @@ class WifiManager:
             "eth_present": False,
             "eth_up": False,
         }
+        devices = self.devices()
+        selected = self._select(devices)
+        result["wifi_present"] = bool(devices)
+        result["wifi_connected"] = bool(selected and selected.connected)
+        result["wifi_interface"] = selected.name if selected else ""
         try:
             proc = run(["-t", "-f", "DEVICE,TYPE,STATE", "device"], timeout=5)
         except (OSError, subprocess.TimeoutExpired):
@@ -101,11 +173,7 @@ class WifiManager:
                 if len(fields) < 3:
                     continue
                 _, kind, state = fields[0], fields[1], fields[2]
-                if kind == "wifi":
-                    result["wifi_present"] = True
-                    if state.startswith("connected"):
-                        result["wifi_connected"] = True
-                elif kind == "ethernet":
+                if kind == "ethernet":
                     result["eth_present"] = True
                     if state.startswith("connected"):
                         result["eth_up"] = True
@@ -383,12 +451,13 @@ class WifiManager:
             candidates = ["wpa-psk"]
 
         last = ""
+        con_name = f"{ssid} ({iface})"
         for key_mgmt in candidates:
             try:
-                run(["connection", "delete", "id", ssid], timeout=8)
+                run(["connection", "delete", "id", con_name], timeout=8)
             except (OSError, subprocess.TimeoutExpired):
                 pass
-            args = ["connection", "add", "type", "wifi", "con-name", ssid,
+            args = ["connection", "add", "type", "wifi", "con-name", con_name,
                     "ifname", iface, "ssid", ssid]
             if hidden:
                 args += ["wifi.hidden", "yes"]
@@ -403,7 +472,7 @@ class WifiManager:
                 last = (add.stdout + add.stderr).strip()
                 continue
             try:
-                up = run(["-w", "45", "connection", "up", "id", ssid], timeout=55)
+                up = run(["-w", "45", "connection", "up", "id", con_name], timeout=55)
             except (OSError, subprocess.TimeoutExpired) as exc:
                 last = str(exc)
                 continue

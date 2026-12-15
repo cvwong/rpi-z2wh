@@ -65,7 +65,17 @@ class ConfigTests(unittest.TestCase):
             settings.set_screen_timeout(10)
             loaded = Settings(path)
             self.assertEqual(loaded.screen_timeout_minutes, 10)
-            self.assertEqual(json.loads(path.read_text()), {"screen_timeout_minutes": 10})
+            self.assertEqual(
+                json.loads(path.read_text()),
+                {"screen_timeout_minutes": 10, "wifi_interface": "auto"},
+            )
+
+    def test_wifi_device_round_trip(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "settings.json"
+            settings = Settings(path)
+            settings.set_wifi_interface("wlan1")
+            self.assertEqual(Settings(path).wifi_interface, "wlan1")
 
     def test_invalid_settings_fall_back(self):
         with tempfile.TemporaryDirectory() as td:

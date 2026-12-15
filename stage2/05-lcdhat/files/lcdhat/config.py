@@ -49,6 +49,7 @@ class Settings:
     def __init__(self, path: Path = SETTINGS_PATH):
         self.path = path
         self.screen_timeout_minutes = DEFAULT_SCREEN_TIMEOUT
+        self.wifi_interface = "auto"
         self.load()
 
     def load(self) -> None:
@@ -59,13 +60,19 @@ class Settings:
         value = data.get("screen_timeout_minutes", DEFAULT_SCREEN_TIMEOUT)
         if isinstance(value, int) and value in SCREEN_TIMEOUT_CHOICES:
             self.screen_timeout_minutes = value
+        value = data.get("wifi_interface", "auto")
+        if isinstance(value, str):
+            self.wifi_interface = value
 
     def save(self) -> None:
         try:
             _atomic_write(
                 self.path,
                 json.dumps(
-                    {"screen_timeout_minutes": self.screen_timeout_minutes},
+                    {
+                        "screen_timeout_minutes": self.screen_timeout_minutes,
+                        "wifi_interface": self.wifi_interface,
+                    },
                     indent=2,
                 )
                 + "\n",
@@ -78,6 +85,10 @@ class Settings:
         if minutes not in SCREEN_TIMEOUT_CHOICES:
             raise ValueError(f"unsupported screen timeout: {minutes}")
         self.screen_timeout_minutes = minutes
+        self.save()
+
+    def set_wifi_interface(self, value: str) -> None:
+        self.wifi_interface = value or "auto"
         self.save()
 
     @property

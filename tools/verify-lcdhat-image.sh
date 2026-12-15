@@ -143,6 +143,8 @@ check "menu admin helpers installed" "root_has /usr/local/lib/lcdhat/admin.py"
 check "menu build version installed" "root_has /usr/local/lib/lcdhat/VERSION"
 check "menu docs installed" "root_has /usr/local/lib/lcdhat/README.md"
 check "traceroute installed" "root_has /usr/bin/traceroute"
+check "firmware-misc-nonfree installed" \
+    "root_cat /var/lib/dpkg/status | grep -A3 '^Package: firmware-misc-nonfree$' | grep -q 'install ok installed'"
 check "cz-eth installed" "root_has /usr/local/bin/cz-eth"
 check "settings directory" "root_has /var/lib/lcdhat"
 check "systemd journal persists" "root_has /etc/systemd/journald.conf.d/lcdhat.conf"

@@ -33,6 +33,13 @@ The radio can be switched off to save battery.  The `W` in the header is green
 when connected, amber when the radio is on without a connection, and grey
 when the radio is off.  `E` is the USB Ethernet HAT.
 
+`Wi-Fi device` lists every NetworkManager Wi-Fi interface as `Built-in
+(wlan0)` or `USB (wlan1)`.  **Auto** prefers a USB dongle when present; the
+built-in remains available from the same page.  The selected device is used
+for scans, connections, details and the header's `W` indicator.  Menu-created
+profiles are named per interface (`SSID (wlan1)`) so the built-in profile is
+not removed when the dongle is used.
+
 `IPv4 settings` on the Wi-Fi page shows the current method and can switch the
 active connection between DHCP and a static address, gateway and DNS.  Static
 changes apply immediately and can interrupt the current link.

@@ -71,6 +71,7 @@ class WifiTests(unittest.TestCase):
         self.assertTrue(ok)
         add = [c for c in calls if c[:3] == ["connection", "add", "type"]][0]
         self.assertIn("Cafe", add)
+        self.assertIn("Cafe (wlan0)", add)
         self.assertNotIn("wifi-sec.psk", add)
         self.assertFalse(any("wifi-sec.key-mgmt" in c for c in calls))
 
@@ -176,6 +177,72 @@ class WifiTests(unittest.TestCase):
         self.assertIn("IPv4: 192.168.1.50/24", text)
         self.assertIn("Signal: 80%", text)
         self.assertIn("Band/channel: 2.4GHz / 6", text)
+
+    def test_devices_marks_usb_and_driver(self):
+        manager = wifi.WifiManager()
+        out = "wlan0:wifi:connected:home\nwlan1:wifi:disconnected:\n"
+        with mock.patch.object(wifi, "run", return_value=cp(out)), \
+                mock.patch.object(manager, "_is_usb",
+                                  side_effect=lambda name: name == "wlan1"), \
+                mock.patch.object(manager, "_driver",
+                                  side_effect=lambda name: "rtw88_8822bu"
+                                  if name == "wlan1" else "brcmfmac"):
+            devices = manager.devices()
+        self.assertEqual([device.name for device in devices], ["wlan0", "wlan1"])
+        self.assertFalse(devices[0].usb)
+        self.assertTrue(devices[1].usb)
+        self.assertEqual(devices[1].driver, "rtw88_8822bu")
+        self.assertEqual(devices[1].label, "USB (wlan1)")
+        self.assertTrue(devices[0].connected)
+        self.assertFalse(devices[1].connected)
+
+    def test_auto_prefers_usb_even_when_builtin_connected(self):
+        manager = wifi.WifiManager()
+        devices = [
+            wifi.WifiDevice("wlan0", "connected", "home", usb=False),
+            wifi.WifiDevice("wlan1", "disconnected", "", usb=True),
+        ]
+        with mock.patch.object(manager, "devices", return_value=devices):
+            self.assertEqual(manager.interface(), "wlan1")
+        manager.set_preferred("wlan0")
+        with mock.patch.object(manager, "devices", return_value=devices):
+            self.assertEqual(manager.interface(), "wlan0")
+        manager.set_preferred("auto")
+        with mock.patch.object(manager, "devices", return_value=devices):
+            self.assertEqual(manager.interface(), "wlan1")
+
+    def test_snapshot_follows_selected_usb(self):
+        manager = wifi.WifiManager()
+        devices = [
+            wifi.WifiDevice("wlan0", "connected", "home", usb=False),
+            wifi.WifiDevice("wlan1", "disconnected", "", usb=True),
+        ]
+
+        def fake(args, timeout=20.0):
+            if args[:2] == ["radio", "wifi"]:
+                return cp("enabled\n")
+            if args[:3] == ["-t", "-f", "DEVICE,TYPE,STATE"]:
+                return cp("eth0:ethernet:connected\n")
+            return cp("")
+
+        with mock.patch.object(manager, "devices", return_value=devices), \
+                mock.patch.object(wifi, "run", side_effect=fake):
+            snap = manager.snapshot()
+        self.assertTrue(snap["wifi_present"])
+        self.assertFalse(snap["wifi_connected"])
+        self.assertEqual(snap["wifi_interface"], "wlan1")
+
+    def test_forget_deletes_connection_name(self):
+        manager = wifi.WifiManager()
+        seen = {}
+
+        def fake(args, timeout=20.0):
+            seen["args"] = args
+            return cp()
+
+        with mock.patch.object(wifi, "run", side_effect=fake):
+            manager.forget("Cafe (wlan0)")
+        self.assertEqual(seen["args"], ["connection", "delete", "id", "Cafe (wlan0)"])
 
 
 if __name__ == "__main__":

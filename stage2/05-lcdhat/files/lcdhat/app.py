@@ -126,6 +126,8 @@ class App:
         self.status = StatusSnapshot()
         self.battery = battery or BatteryReader()
         self.wifi = wifi or WifiManager()
+        if hasattr(self.wifi, "set_preferred"):
+            self.wifi.set_preferred(self.settings.wifi_interface)
         self.events: "queue.Queue[Event]" = queue.Queue()
         self.screen = screen
         self.input = input_source
@@ -429,6 +431,8 @@ class App:
                 right="ON" if self.status.wifi_radio else "OFF",
             ),
             MenuEntry("Current connection", self.wifi_current),
+            MenuEntry("Wi-Fi device", self.wifi_devices_page,
+                      right=self.settings.wifi_interface),
             MenuEntry("IPv4 settings", self.wifi_ipv4_page),
             MenuEntry("Forget current network", self.wifi_forget),
         ]
@@ -439,6 +443,42 @@ class App:
             self._wifi_entries,
             hint="press: open",
         )
+
+    def wifi_devices_page(self) -> None:
+        devices = self.wifi.devices()
+        if not devices:
+            self.show_pager("WI-FI DEVICE", "No Wi-Fi devices found.")
+            return
+
+        def choose(value: str) -> None:
+            self.settings.set_wifi_interface(value)
+            self.wifi.set_preferred(value)
+            self.refresh_status(force=True)
+            label = "Auto (USB first)" if value == "auto" else value
+            self.show_pager("WI-FI DEVICE", f"Using {label}.")
+
+        def entries():
+            preferred = self.settings.wifi_interface
+            result = [
+                MenuEntry(
+                    ("* " if preferred == "auto" else "") + "Auto (USB first)",
+                    lambda: choose("auto"),
+                    right="ON" if preferred == "auto" else None,
+                )
+            ]
+            for device in devices:
+                label = ("* " if device.name == preferred else "") + device.label
+                result.append(
+                    MenuEntry(
+                        label,
+                        lambda name=device.name: choose(name),
+                        right=device.state,
+                    )
+                )
+            result.append(MenuEntry("Rescan devices", self.wifi_devices_page))
+            return result
+
+        self.run_menu("WI-FI DEVICE", entries, hint="press: use")
 
     def wifi_toggle_radio(self) -> None:
         target = not self.status.wifi_radio
@@ -637,13 +677,17 @@ class App:
         self.run_menu("WI-FI IPV4", entries, hint="press: change")
 
     def wifi_forget(self) -> None:
-        ssid = self.wifi.current_ssid()
-        if not ssid:
+        name = self.wifi.connection_name()
+        ssid = self.wifi.current_ssid() or name
+        if not name:
             self.show_pager("WI-FI", "No active Wi-Fi network to forget.")
             return
-        if not self.confirm("FORGET WI-FI", f"Remove the saved connection for '{ssid}'?"):
+        if not self.confirm(
+            "FORGET WI-FI",
+            f"Remove the saved connection for '{ssid}'?\nProfile: {name}",
+        ):
             return
-        ok, message = self.wifi.forget(ssid)
+        ok, message = self.wifi.forget(name)
         self.refresh_status(force=True)
         self.show_pager("WI-FI", "Connection removed." if ok else (message or "could not remove"))
 

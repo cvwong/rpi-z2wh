@@ -69,6 +69,7 @@ def main():
                 MenuEntry("Connect hidden network", none),
                 MenuEntry("Wi-Fi radio", none, right="ON"),
                 MenuEntry("Current connection", none),
+                MenuEntry("Wi-Fi device", none, right="auto"),
                 MenuEntry("IPv4 settings", none),
                 MenuEntry("Forget current network", none),
             ],

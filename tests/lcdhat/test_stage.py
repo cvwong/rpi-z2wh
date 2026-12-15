@@ -45,6 +45,7 @@ class StageTests(unittest.TestCase):
             "traceroute",
             "avahi-daemon",
             "libnss-mdns",
+            "firmware-misc-nonfree",
         ):
             self.assertIn(name, packages)
 
