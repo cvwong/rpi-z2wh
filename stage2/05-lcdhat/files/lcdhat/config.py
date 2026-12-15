@@ -15,6 +15,10 @@ SCREEN_TIMEOUT_CHOICES = (0, 1, 5, 10, 30)  # minutes; 0 means never
 DEFAULT_SCREEN_TIMEOUT = 5
 ROTATIONS = (0, 90, 180, 270)
 DEFAULT_ROTATION = 180
+# Overlay rotation at which the physical joystick's up/down/left/right
+# directions line up with the menu's logical directions.  The LCD HAT's
+# joystick and panel are mounted 90 degrees apart on the board.
+JOYSTICK_NATIVE_ROTATION = 90
 
 OVERLAY_PREFIX = "dtoverlay=lcdhat-st7735r"
 

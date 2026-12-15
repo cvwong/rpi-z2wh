@@ -21,10 +21,42 @@ PINS = {
     "screen": 16, # KEY3
 }
 
+_DIRECTIONS = {Event.UP, Event.DOWN, Event.LEFT, Event.RIGHT}
+_ROTATED = {
+    90: {
+        Event.UP: Event.RIGHT,
+        Event.RIGHT: Event.DOWN,
+        Event.DOWN: Event.LEFT,
+        Event.LEFT: Event.UP,
+    },
+    180: {
+        Event.UP: Event.DOWN,
+        Event.DOWN: Event.UP,
+        Event.LEFT: Event.RIGHT,
+        Event.RIGHT: Event.LEFT,
+    },
+    270: {
+        Event.UP: Event.LEFT,
+        Event.LEFT: Event.DOWN,
+        Event.DOWN: Event.RIGHT,
+        Event.RIGHT: Event.UP,
+    },
+}
+
+
+def rotate_event(event: Event, rotation: int) -> Event:
+    """Map a physical joystick direction to its on-screen direction."""
+
+    rotation %= 360
+    if rotation in _ROTATED and event in _DIRECTIONS:
+        return _ROTATED[rotation][event]
+    return event
+
 
 class GpioInput:
-    def __init__(self, events: "queue.Queue[Event]"):
+    def __init__(self, events: "queue.Queue[Event]", rotation: int = 0):
         self.events = events
+        self.rotation = rotation % 360
         self.buttons = []
         try:
             from gpiozero import Button
@@ -39,7 +71,7 @@ class GpioInput:
         self._add(Button, "back", Event.BACK)
         self._add(Button, "home", Event.HOME)
         self._add(Button, "screen", Event.SCREEN)
-        log.info("GPIO input ready: %s", PINS)
+        log.info("GPIO input ready: %s (direction rotation %s)", PINS, self.rotation)
 
     def _add(self, Button, name: str, event: Event, repeat: bool = False) -> None:
         kwargs = dict(
@@ -50,9 +82,10 @@ class GpioInput:
         if repeat:
             kwargs.update(hold_time=0.35, hold_repeat=True)
         button = Button(**kwargs)
-        button.when_pressed = lambda ev=event: self.events.put(ev)
+        mapped = rotate_event(event, self.rotation)
+        button.when_pressed = lambda ev=mapped: self.events.put(ev)
         if repeat:
-            button.when_held = lambda ev=event: self.events.put(ev)
+            button.when_held = lambda ev=mapped: self.events.put(ev)
         self.buttons.append(button)
 
     def close(self) -> None:

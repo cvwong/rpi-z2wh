@@ -8,6 +8,7 @@ LCD HAT.  There is no tty1 login prompt and no first-boot account wizard.
 * Joystick up/down: move the selection or scroll.
 * Joystick press: select / type the highlighted key.
 * Joystick left: back (in menus and text pages).
+* Joystick directions follow the screen rotation chosen in Display.
 * KEY1: back / cancel.
 * KEY2: return to the main menu.
 * KEY3: switch the panel backlight off; any control wakes it.

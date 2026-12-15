@@ -17,6 +17,7 @@ from PIL import Image
 from . import sysinfo
 from .battery import BatteryInfo, BatteryReader
 from .config import (
+    JOYSTICK_NATIVE_ROTATION,
     ROTATIONS,
     SCREEN_TIMEOUT_CHOICES,
     Settings,
@@ -143,7 +144,8 @@ class App:
         self.show(self.renderer.splash(self.status))
         time.sleep(1.0)
         if self.input is None:
-            self.input = GpioInput(self.events)
+            rotation = (read_overlay_rotation() - JOYSTICK_NATIVE_ROTATION) % 360
+            self.input = GpioInput(self.events, rotation=rotation)
         self._drain_events()
         while True:
             try:

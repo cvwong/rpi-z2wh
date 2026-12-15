@@ -75,6 +75,11 @@ accepted.  There is no `pisugar-server` daemon dependency.
 | KEY2 (middle key) | return to the main menu |
 | KEY3 (right key) | panel backlight off; any control wakes it |
 
+The four joystick directions are rotated to match the display rotation, so
+changing **Display → Rotation** also keeps the joystick aligned with the
+screen.  The physical joystick remains on the right side of the Waveshare
+board.
+
 The on-screen keyboard's bottom row is `abc`/`ABC`/`123`/`#+=` (cycle the
 character set), `SPC`, `DEL`, `ESC`, `OK`.  It supports lowercase, uppercase,
 digits, and the punctuation needed for WPA passphrases.  The password field
