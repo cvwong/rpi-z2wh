@@ -332,9 +332,9 @@ class WifiManager:
                     continue
                 signal, freq, chan = fields[2], fields[4], fields[5]
                 try:
-                    mhz = int(float(freq))
+                    mhz = int(float(freq.split()[0]))
                     band = "2.4GHz" if mhz < 3000 else f"{mhz // 1000}GHz"
-                except ValueError:
+                except (ValueError, IndexError):
                     band = "?"
                 lines.append(f"SSID: {fields[1]}")
                 lines.append(f"Signal: {signal}%")

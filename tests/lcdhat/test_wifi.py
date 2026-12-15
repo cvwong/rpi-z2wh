@@ -167,7 +167,7 @@ class WifiTests(unittest.TestCase):
             if args[:2] == ["-g", "ipv4.method"]:
                 return cp("auto\n")
             if "wifi" in args and "list" in args:
-                return cp("*:Home:80:WPA2:2412:6\n")
+                return cp("*:Home:80:WPA2:2412 MHz:6\n")
             return cp("")
 
         with mock.patch.object(wifi, "run", side_effect=fake):
