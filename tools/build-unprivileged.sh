@@ -645,6 +645,18 @@ prepare_busybox
 run_step bootstrap
 
 if [ ! -f "$STEP_DIR/finalize.done" ]; then
+    # A previous run leaves the firmware tree on the FAT side.  Put it back
+    # while a stage is being rerun, then the code after the stage loop moves
+    # it out again for image assembly.
+    if [ -d "$BOOT_TREE" ] && \
+       [ ! -f "$ROOTFS_DIR/boot/firmware/cmdline.txt" ] && \
+       [ ! -f "$ROOTFS_DIR/boot/firmware/kernel8.img" ]; then
+        rmdir "$ROOTFS_DIR/boot/firmware" 2>/dev/null || \
+            die "boot/firmware mountpoint is not empty"
+        mv "$BOOT_TREE" "$ROOTFS_DIR/boot/firmware"
+        log "restored boot tree for stage rerun"
+    fi
+
     inject_target_helpers
     mount_target
     run_step debootstrap2
